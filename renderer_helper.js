@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2025- @x-builder, Japan'
 // email     = 'x-builder@gmail.com'
 // appName   = 'xPlayer -メディアプレイヤー-'
-// version   = 'Ver6.59.0'
+// version   = 'Ver6.62.0'
 // ---------------------------------------------------------------------
 // 🔲共通変数設定🔲
 const debouncedUpdateFilterList = debounce(updateFilterList, 0);                    // 実際にイベントリスナー（inputなど）に登録する際は、この debouncedUpdateFilterList を呼び出してください。
@@ -391,7 +391,7 @@ function showControlsAndFilename(compulsion = false) {
         }
         // コントロールパネルが表示されるタイミングでセンターコントロールも更新・表示
         updateCenterPlayPauseIcon();
-        updateCenterControlsVisibility(compulsion);
+        updateCenterControlsVisibility();
     }
 
     clearTimeout(timeout);
@@ -405,9 +405,9 @@ function showControlsAndFilename(compulsion = false) {
     resetCursorTimer(compulsion);
     updateIconOverlay();
 
-    // センターコントロールの表示更新（強制表示フラグを渡す）
+    // センターコントロールの表示更新
     updateCenterPlayPauseIcon();
-    updateCenterControlsVisibility(compulsion);
+    updateCenterControlsVisibility();
 }
 
 // コントロール＋ファイル名非表示
@@ -714,15 +714,20 @@ function hideMessageOverlay(compulsion = false) {
 }
 
 // センターコントロールの表示更新関数
-function updateCenterControlsVisibility(compulsion = false) {
+function updateCenterControlsVisibility() {
     // 1. センターコントロールが無効化されている場合は即非表示
-    if (typeof hideCenterControls !== 'undefined' && hideCenterControls) {
+    if (!centerControls || (typeof hideCenterControls !== 'undefined' && hideCenterControls)) {
         if (centerControls) centerControls.style.display = 'none';
         return;
     }
 
     // コントロールパネルの表示／非表示状態が確定するまで待つ
     setTimeout(() => {
+        if (typeof hideCenterControls !== 'undefined' && hideCenterControls) {
+            centerControls.style.display = 'none';
+            return;
+        }
+
         // 2. メディア準備状態チェック
         const isImageReady = imagePlayer && imagePlayer.complete && imagePlayer.naturalWidth > 0 && imageWrapper && window.getComputedStyle(imageWrapper).display !== 'none';
         const isMediaReady = videoPlayer.readyState > 0 || audioPlayer.readyState > 0 || isImageReady;
@@ -730,21 +735,10 @@ function updateCenterControlsVisibility(compulsion = false) {
         const isPlaylistHidden = !filterPanel || window.getComputedStyle(filterPanel).display === 'none';
         // 3. プレイリスト（filterPanel）非表示チェック
         const isEditHidden = !editPanel || window.getComputedStyle(editPanel).display === 'none';
-        // 4. コントロールパネルが実際に表示されているか（opacityが0でないか）
-        const isControlsVisible = controls && window.getComputedStyle(controls).opacity !== '0';
-        // 5. 表示許可判定（強制表示 OR （自動抑止OFF かつ コントロールパネル表示中））
-        const isAllowed = compulsion || (!pauseShowControls && isControlsVisible);
-
-        // すべての条件を満たした場合のみ表示
-        if (isAllowed && isMediaReady && isPlaylistHidden && isEditHidden) {
-            centerControls.style.display = 'flex';
-        } else {
-            if (!isControlsVisible || !isPlaylistHidden || !isEditHidden) {
-                centerControls.style.display = 'none';
-            } else {
-                centerControls.style.display = 'flex';
-            }
-        }
+        // Inline opacity reflects the requested state without transition-time intermediate values.
+        const isControlsVisible = controls && controls.style.opacity === '1';
+        const shouldShow = isControlsVisible && isMediaReady && isPlaylistHidden && isEditHidden;
+        centerControls.style.display = shouldShow ? 'flex' : 'none';
     }, 100);
 }
 
